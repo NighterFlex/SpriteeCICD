@@ -48,3 +48,18 @@ jobs:
       - name: Validate Terraform
         working-directory: terraform
         run: terraform validate
+  deploy:
+    needs: [validate, terraform]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render deployment
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "RENDER_DEPLOY_HOOK_URL GitHub Actions secret is not set." >&2
+            exit 1
+          fi
+          curl --fail --silent --show-error --output /dev/null --get \
+            --data-urlencode "ref=$GITHUB_SHA" "$RENDER_DEPLOY_HOOK_URL"
